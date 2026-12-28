@@ -3,11 +3,14 @@ name: Build Voxle 26.2
 on:
   push:
     branches: [ main, master ]
+    tags: [ 'v*' ]
   workflow_dispatch:
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
 
     steps:
       - name: Checkout repository
@@ -29,5 +32,12 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: voxle-fabric-26.2
-          path: '**/build/libs/*.jar'
+          path: 'fabric-26.2/build/libs/voxle-fabric-26.2-*.jar'
           if-no-files-found: error
+
+      - name: Publish JAR to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: fabric-26.2/build/libs/voxle-fabric-26.2-*.jar
