@@ -80,7 +80,7 @@ public final class Client {
 
     void openPlayer() {
         playerScreenOpen = true;
-        mc.setScreenAndShow(new PlayerScreen(this, null));
+        mc.setScreenAndShow(new PlayerScreen(this, mc.gui.screen()));
     }
 
     void openPositioning() {
@@ -139,8 +139,10 @@ public final class Client {
             };
             app.show(labels[s.skyMotion.ordinal()]);
         }
-        while (Keys.PLAYER.consumeClick()) openPlayer();
-        while (Keys.POSITION.consumeClick()) openPositioning();
+        if (mc.gui.screen() == null) {
+            while (Keys.PLAYER.consumeClick()) openPlayer();
+            while (Keys.POSITION.consumeClick()) openPositioning();
+        }
     }
 
     private void bedWars() {
@@ -190,7 +192,7 @@ public final class Client {
 
     public void renderHud() {
         stats();
-        if (playerScreenOpen) return;
+        if (mc.gui.screen() instanceof PlayerScreen) return;
         Window w = mc.getWindow();
         drawHud(c -> cards.draw(c, w.getWidth(), w.getHeight()));
     }

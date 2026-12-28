@@ -6,6 +6,8 @@ import dev.voxle.fabric.Client;
 import net.minecraft.client.Camera;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.renderer.LevelRenderer;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
 import org.joml.Matrix4f;
 import org.joml.Vector4f;
 import org.spongepowered.asm.mixin.Mixin;
@@ -16,14 +18,13 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /** Renders Voxle's procedural custom sky dome and 3D Sky Lyrics inside the world pass. */
 @Mixin(LevelRenderer.class)
 public abstract class LevelRendererMixin {
-    @Inject(method = "renderLevel", at = @At("RETURN"))
+    @Inject(method = "render", at = @At("RETURN"))
     private void voxle$renderWorld(
         GraphicsResourceAllocator allocator,
         DeltaTracker deltaTracker,
         boolean renderBlockOutline,
-        Camera camera,
-        Matrix4f modelViewMatrix,
-        Matrix4f projectionMatrix,
+        CameraRenderState cameraState,
+        org.joml.Matrix4fc modelViewMatrix,
         GpuBufferSlice fogBuffer,
         Vector4f fogColor,
         boolean renderSky,
@@ -31,8 +32,9 @@ public abstract class LevelRendererMixin {
     ) {
         Client c = Client.get();
         if (c == null) return;
-        // Sky dome must run before terrain (in the sky pass), not at renderLevel RETURN.
-        // Call c.renderSky(modelViewMatrix) from the verified 26.2 sky pass hook and c.tintFog(...) from fog setup.
-        c.renderWorld(camera, modelViewMatrix, projectionMatrix, deltaTracker.getGameTimeDeltaPartialTick(false));
+        Camera camera = Minecraft.getInstance().gameRenderer.mainCamera();
+        c.renderWorld(camera, new Matrix4f(modelViewMatrix),
+            new Matrix4f(cameraState.projectionMatrix),
+            deltaTracker.getGameTimeDeltaPartialTick(false));
     }
 }

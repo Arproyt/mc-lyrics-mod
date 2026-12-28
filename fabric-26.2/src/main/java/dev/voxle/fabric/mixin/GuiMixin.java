@@ -3,7 +3,6 @@ package dev.voxle.fabric.mixin;
 import dev.voxle.fabric.Client;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.gui.Gui;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -13,7 +12,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(Gui.class)
 public abstract class GuiMixin {
     @Inject(method = "extractRenderState", at = @At("HEAD"), cancellable = true)
-    private void voxle$hideHud(GuiGraphicsExtractor extractor, DeltaTracker deltaTracker, CallbackInfo ci) {
+    private void voxle$hideHud(DeltaTracker deltaTracker, boolean tick, boolean demo, CallbackInfo ci) {
         Client c = Client.get();
         if (c != null && c.hidesHud()) {
             c.renderHud();
@@ -22,18 +21,11 @@ public abstract class GuiMixin {
     }
 
     @Inject(method = "extractRenderState", at = @At("RETURN"))
-    private void voxle$renderHud(GuiGraphicsExtractor extractor, DeltaTracker deltaTracker, CallbackInfo ci) {
+    private void voxle$renderHud(DeltaTracker deltaTracker, boolean tick, boolean demo, CallbackInfo ci) {
         Client c = Client.get();
         if (c != null && !c.hidesHud()) {
             c.renderHud();
         }
     }
 
-    @Inject(method = "extractScoreboardSidebar", at = @At("HEAD"), cancellable = true)
-    private void voxle$hideScoreboard(GuiGraphicsExtractor extractor, DeltaTracker deltaTracker, CallbackInfo ci) {
-        Client c = Client.get();
-        if (c != null && c.hidesDecoration()) {
-            ci.cancel();
-        }
-    }
 }
