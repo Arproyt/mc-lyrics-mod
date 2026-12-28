@@ -54,7 +54,7 @@ final class GlCanvas implements Canvas {
         .withBindGroupLayout(BindGroupLayouts.SAMPLER0)
         .withColorTargetState(new ColorTargetState(PREMULTIPLIED))
         .withCull(false)
-        .withDepthStencilState(new DepthStencilState(CompareOp.NEVER_PASS, false))
+        .withDepthStencilState(new DepthStencilState(CompareOp.ALWAYS_PASS, false))
         .withVertexBinding(0, DefaultVertexFormat.POSITION_TEX_COLOR)
         .withPrimitiveTopology(PrimitiveTopology.QUADS)
         .build();
@@ -159,7 +159,8 @@ final class GlCanvas implements Canvas {
                 WHITE
             );
 
-            try (vertexBuffer; RenderPass pass = device.createCommandEncoder().createRenderPass(
+            CommandEncoder encoder = device.createCommandEncoder();
+            try (vertexBuffer; RenderPass pass = encoder.createRenderPass(
                 () -> "voxle:quad",
                 target.getColorTextureView(),
                 Optional.empty(),
@@ -175,6 +176,7 @@ final class GlCanvas implements Canvas {
                 pass.setIndexBuffer(indexBuffer, indices.type());
                 pass.drawIndexed(0, 0, mesh.drawState().indexCount(), 1, 0);
             }
+            encoder.submit();
         }
     }
 
@@ -229,6 +231,7 @@ final class GlCanvas implements Canvas {
             uploadBuffer.flip();
             encoder.writeToTexture(handle.texture, uploadBuffer, 0, 0, rx, ry, rw, rh);
         }
+        encoder.submit();
         img.uploadedVersion = img.version;
         return handle;
     }
