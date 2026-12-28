@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "id": "voxle",
+  "version": "${version}",
+  "name": "Voxle",
+  "description": "A full music player inside Minecraft 26.2, with lyrics that float through the sky as glowing 3D words.",
+  "license": "MIT",
+  "icon": "assets/voxle/icon.png",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "dev.voxle.fabric.VoxleFabric"
+    ]
+  },
+  "mixins": [
+    "voxle.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=0.19.3",
+    "minecraft": "26.2",
+    "java": ">=25",
+    "fabric-api": "*"
+  },
+  "provides": [
+    "skysong"
+  ]
+}

@@ -1,0 +1,27 @@
+// Everything except Minecraft itself. Pure Java 8 bytecode so core remains portable and cleanly isolated.
+plugins { id 'java-library' }
+
+repositories { mavenCentral() }
+
+dependencies {
+    compileOnly 'org.jcraft:jorbis:0.0.17'
+    testImplementation 'org.jcraft:jorbis:0.0.17'
+    testImplementation 'junit:junit:4.13.2'
+}
+
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+compileJava { options.release = 8 }
+compileTestJava { options.release = 25 }
+java { toolchain.languageVersion = JavaLanguageVersion.of(25) }
+
+// Screenshots without Minecraft: gradlew :core:skyShots  and  gradlew :core:uiShots
+tasks.register('skyShots', JavaExec) {
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.voxle.core.sky.SkyShots'
+    args file('build/sky.png')
+}
+tasks.register('uiShots', JavaExec) {
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.voxle.core.ui.UiShots'
+    args file('build').path + File.separator, '1600', '900'
+}
