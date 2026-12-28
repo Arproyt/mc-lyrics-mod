@@ -42,6 +42,7 @@ public final class Client {
     private final SkyLyrics.View view = new SkyLyrics.View();
     volatile float horizontalFov = 100;
     private int bossBottom;
+    boolean playerScreenOpen;
 
     private Client() {
         ClientTickEvents.END_CLIENT_TICK.register(ignored -> tick());
@@ -78,12 +79,13 @@ public final class Client {
     // ---- input ----
 
     void openPlayer() {
-        mc.setScreen(new PlayerScreen(this, mc.screen));
+        playerScreenOpen = true;
+        mc.setScreenAndShow(new PlayerScreen(this, null));
     }
 
     void openPositioning() {
         if (mc.level == null) app.show("Join a world to position the lyrics");
-        else mc.setScreen(new PositionScreen(this));
+        else mc.setScreenAndShow(new PositionScreen(this));
     }
 
     /** Playback shortcuts while the player screen is open. */
@@ -137,10 +139,8 @@ public final class Client {
             };
             app.show(labels[s.skyMotion.ordinal()]);
         }
-        if (mc.screen == null) {
-            while (Keys.PLAYER.consumeClick()) openPlayer();
-            while (Keys.POSITION.consumeClick()) openPositioning();
-        }
+        while (Keys.PLAYER.consumeClick()) openPlayer();
+        while (Keys.POSITION.consumeClick()) openPositioning();
     }
 
     private void bedWars() {
@@ -190,7 +190,7 @@ public final class Client {
 
     public void renderHud() {
         stats();
-        if (mc.screen instanceof PlayerScreen) return;
+        if (playerScreenOpen) return;
         Window w = mc.getWindow();
         drawHud(c -> cards.draw(c, w.getWidth(), w.getHeight()));
     }
@@ -234,11 +234,11 @@ public final class Client {
             sky.draw((i, c, u0, v0, u1, v1, l, r) -> {}, view);
             return;
         }
-        view.x = cam.getPosition().x;
-        view.y = cam.getPosition().y;
-        view.z = cam.getPosition().z;
-        view.yaw = cam.getYRot();
-        view.pitch = cam.getXRot();
+        view.x = cam.position().x;
+        view.y = cam.position().y;
+        view.z = cam.position().z;
+        view.yaw = cam.yRot();
+        view.pitch = cam.xRot();
         horizontalFov = view.horizontalFov = (float) Math.toDegrees(2 * Math.atan(1 / Math.max(0.001f, projection.m00())));
         light(mc.level, partialTick);
         if (!canvas.begin(modelView, !app.settings.skyThroughBlocks)) return;
@@ -260,9 +260,9 @@ public final class Client {
             view.night = true;
             return;
         }
-        double sun = Math.cos(level.getTimeOfDay(partial) * Math.PI * 2);
+        double sun = Math.cos((level.getDefaultClockTime() + partial) / 24000.0 * Math.PI * 2);
         view.daylight = (float) Math.max(0, Math.min(1, sun * 2 + 0.5));
-        long t = Math.floorMod(level.getDayTime(), 24000L);
+        long t = Math.floorMod(level.getDefaultClockTime(), 24000L);
         view.night = t >= 13000 && t < 23000;
     }
 }

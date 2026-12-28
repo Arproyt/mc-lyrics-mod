@@ -115,11 +115,14 @@ final class PlayerScreen extends Screen {
 
     @Override
     public void onClose() {
-        minecraft.setScreen(parent);
+        client.playerScreenOpen = false;
+        if (parent != null) minecraft.setScreenAndShow(parent);
+        else minecraft.setScreenAndShow(null);
     }
 
     @Override
     public void removed() {
+        client.playerScreenOpen = false;
         Keys.listening = null;
         surface.hide();
     }

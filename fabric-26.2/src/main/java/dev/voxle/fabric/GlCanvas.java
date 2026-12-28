@@ -1,17 +1,21 @@
 package dev.voxle.fabric;
 
+import com.mojang.blaze3d.GpuFormat;
+import com.mojang.blaze3d.PrimitiveTopology;
 import com.mojang.blaze3d.buffers.GpuBuffer;
 import com.mojang.blaze3d.buffers.GpuBufferSlice;
-import com.mojang.blaze3d.pipeline.BlendFactor;
+import com.mojang.blaze3d.pipeline.ColorTargetState;
 import com.mojang.blaze3d.pipeline.BlendFunction;
+import com.mojang.blaze3d.pipeline.DepthStencilState;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.pipeline.RenderTarget;
-import com.mojang.blaze3d.platform.DepthTestFunction;
+import com.mojang.blaze3d.platform.BlendFactor;
+import com.mojang.blaze3d.platform.CompareOp;
 import com.mojang.blaze3d.systems.CommandEncoder;
 import com.mojang.blaze3d.systems.GpuDevice;
 import com.mojang.blaze3d.systems.RenderPass;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.textures.GpuFormat;
+import com.mojang.blaze3d.textures.FilterMode;
 import com.mojang.blaze3d.textures.GpuTexture;
 import com.mojang.blaze3d.textures.GpuTextureView;
 import com.mojang.blaze3d.vertex.BufferBuilder;
@@ -23,9 +27,9 @@ import dev.voxle.core.ui.Canvas;
 import dev.voxle.core.ui.PixelImage;
 import java.nio.ByteBuffer;
 import java.util.OptionalDouble;
-import java.util.OptionalInt;
+import java.util.Optional;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.BindGroupLayouts;
 import net.minecraft.resources.Identifier;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
@@ -42,28 +46,30 @@ import org.lwjgl.system.MemoryUtil;
 final class GlCanvas implements Canvas {
     private static final BlendFunction PREMULTIPLIED = new BlendFunction(BlendFactor.ONE, BlendFactor.ONE_MINUS_SRC_ALPHA);
 
-    private static final RenderPipeline QUAD_NO_DEPTH = RenderPipeline.builder(RenderPipelines.MATRICES_PROJECTION_SNIPPET)
+    private static final RenderPipeline QUAD_NO_DEPTH = RenderPipeline.builder()
         .withLocation(Identifier.fromNamespaceAndPath(VoxleFabric.ID, "pipeline/quad_no_depth"))
         .withVertexShader(Identifier.fromNamespaceAndPath(VoxleFabric.ID, "core/quad"))
         .withFragmentShader(Identifier.fromNamespaceAndPath(VoxleFabric.ID, "core/quad"))
-        .withSampler("Sampler0")
-        .withBlend(PREMULTIPLIED)
+        .withBindGroupLayout(BindGroupLayouts.MATRICES_PROJECTION)
+        .withBindGroupLayout(BindGroupLayouts.SAMPLER0)
+        .withColorTargetState(new ColorTargetState(PREMULTIPLIED))
         .withCull(false)
-        .withDepthWrite(false)
-        .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
-        .withVertexFormat(DefaultVertexFormat.POSITION_TEX_COLOR, VertexFormat.Mode.QUADS)
+        .withDepthStencilState(new DepthStencilState(CompareOp.NEVER_PASS, false))
+        .withVertexBinding(0, DefaultVertexFormat.POSITION_TEX_COLOR)
+        .withPrimitiveTopology(PrimitiveTopology.QUADS)
         .build();
 
-    private static final RenderPipeline QUAD_DEPTH_TEST = RenderPipeline.builder(RenderPipelines.MATRICES_PROJECTION_SNIPPET)
+    private static final RenderPipeline QUAD_DEPTH_TEST = RenderPipeline.builder()
         .withLocation(Identifier.fromNamespaceAndPath(VoxleFabric.ID, "pipeline/quad_depth"))
         .withVertexShader(Identifier.fromNamespaceAndPath(VoxleFabric.ID, "core/quad"))
         .withFragmentShader(Identifier.fromNamespaceAndPath(VoxleFabric.ID, "core/quad"))
-        .withSampler("Sampler0")
-        .withBlend(PREMULTIPLIED)
+        .withBindGroupLayout(BindGroupLayouts.MATRICES_PROJECTION)
+        .withBindGroupLayout(BindGroupLayouts.SAMPLER0)
+        .withColorTargetState(new ColorTargetState(PREMULTIPLIED))
         .withCull(false)
-        .withDepthWrite(false)
-        .withDepthTestFunction(DepthTestFunction.LEQUAL_DEPTH_TEST)
-        .withVertexFormat(DefaultVertexFormat.POSITION_TEX_COLOR, VertexFormat.Mode.QUADS)
+        .withDepthStencilState(new DepthStencilState(CompareOp.LESS_THAN_OR_EQUAL, false))
+        .withVertexBinding(0, DefaultVertexFormat.POSITION_TEX_COLOR)
+        .withPrimitiveTopology(PrimitiveTopology.QUADS)
         .build();
 
     private static final Vector4f WHITE = new Vector4f(1f, 1f, 1f, 1f);
@@ -101,7 +107,7 @@ final class GlCanvas implements Canvas {
                 img.handle = null;
             }
         }
-        if (Minecraft.getInstance().getMainRenderTarget() == null) return false;
+        if (Minecraft.getInstance().gameRenderer.mainRenderTarget() == null) return false;
         this.transform = transform;
         this.activePipeline = depthTest ? QUAD_DEPTH_TEST : QUAD_NO_DEPTH;
         return true;
@@ -126,44 +132,49 @@ final class GlCanvas implements Canvas {
     public void quad(PixelImage image, float[] c, float u0, float v0, float u1, float v1, int left, int right) {
         if (image == null || c == null || c.length < 12) return;
         GpuDevice device = RenderSystem.getDevice();
-        RenderTarget target = Minecraft.getInstance().getMainRenderTarget();
+        RenderTarget target = Minecraft.getInstance().gameRenderer.mainRenderTarget();
         if (target == null || target.getColorTextureView() == null) return;
         GpuHandle handle = upload(device, image);
         if (handle == null) return;
 
         vertexScratch.clear();
-        BufferBuilder b = new BufferBuilder(vertexScratch, VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+        BufferBuilder b = new BufferBuilder(vertexScratch, PrimitiveTopology.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
         b.addVertex(transform, c[0], c[1], c[2]).setUv(u0, v0).setColor(left);
         b.addVertex(transform, c[3], c[4], c[5]).setUv(u0, v1).setColor(left);
         b.addVertex(transform, c[6], c[7], c[8]).setUv(u1, v1).setColor(right);
         b.addVertex(transform, c[9], c[10], c[11]).setUv(u1, v0).setColor(right);
 
         try (MeshData mesh = b.buildOrThrow()) {
-            GpuBuffer vertexBuffer = activePipeline.getVertexFormat().uploadImmediateVertexBuffer(mesh.vertexBuffer());
-            RenderSystem.AutoStorageIndexBuffer indices = RenderSystem.getSequentialBuffer(mesh.drawState().mode());
-            GpuBuffer indexBuffer = indices.getBuffer(mesh.drawState().indexCount());
+            GpuBuffer vertexBuffer = device.createBuffer(
+                () -> "voxle:quad_vertex",
+                GpuBuffer.USAGE_VERTEX | GpuBuffer.USAGE_COPY_DST,
+                mesh.vertexBuffer()
+            );
+            GpuBuffer indexBuffer = device.createBuffer(
+                () -> "voxle:quad_index",
+                GpuBuffer.USAGE_INDEX | GpuBuffer.USAGE_COPY_DST,
+                mesh.indexBuffer()
+            );
             GpuBufferSlice transforms = RenderSystem.getDynamicUniforms().writeTransform(
-                RenderSystem.getModelViewMatrix(),
-                WHITE,
-                ZERO,
-                IDENTITY,
-                0f
+                new Matrix4f(RenderSystem.getModelViewMatrixCopy()),
+                WHITE
             );
 
-            try (RenderPass pass = device.createCommandEncoder().createRenderPass(
+            try (vertexBuffer; indexBuffer; RenderPass pass = device.createCommandEncoder().createRenderPass(
                 () -> "voxle:quad",
                 target.getColorTextureView(),
-                OptionalInt.empty(),
+                Optional.empty(),
                 activePipeline == QUAD_DEPTH_TEST ? target.getDepthTextureView() : null,
                 OptionalDouble.empty()
             )) {
                 pass.setPipeline(activePipeline);
                 pass.setUniform("DynamicTransforms", transforms);
                 RenderSystem.bindDefaultUniforms(pass);
-                pass.bindSampler("Sampler0", handle.view);
-                pass.setVertexBuffer(0, vertexBuffer);
-                pass.setIndexBuffer(indexBuffer, indices.type());
-                pass.drawIndexed(0, 0, mesh.drawState().indexCount(), 1);
+                pass.bindTexture("Sampler0", handle.view,
+                    RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
+                pass.setVertexBuffer(0, vertexBuffer.slice());
+                pass.setIndexBuffer(indexBuffer, mesh.drawState().indexType());
+                pass.drawIndexed(0, 0, mesh.drawState().indexCount(), 1, 0);
             }
         }
     }
@@ -180,7 +191,7 @@ final class GlCanvas implements Canvas {
             GpuTexture tex = device.createTexture(
                 () -> "voxle:image",
                 usage,
-                GpuFormat.RGBA8,
+                GpuFormat.RGBA8_UNORM,
                 img.width,
                 img.height,
                 1,
@@ -217,7 +228,7 @@ final class GlCanvas implements Canvas {
                 }
             }
             uploadBuffer.flip();
-            encoder.writeToTexture(handle.texture, uploadBuffer, 0, rx, ry, rw, rh);
+            encoder.writeToTexture(handle.texture, uploadBuffer, 0, 0, rx, ry, rw, rh);
         }
         img.uploadedVersion = img.version;
         return handle;
