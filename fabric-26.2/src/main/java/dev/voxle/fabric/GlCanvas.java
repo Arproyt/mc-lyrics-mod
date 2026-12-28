@@ -150,17 +150,16 @@ final class GlCanvas implements Canvas {
                 GpuBuffer.USAGE_VERTEX | GpuBuffer.USAGE_COPY_DST,
                 mesh.vertexBuffer()
             );
-            GpuBuffer indexBuffer = device.createBuffer(
-                () -> "voxle:quad_index",
-                GpuBuffer.USAGE_INDEX | GpuBuffer.USAGE_COPY_DST,
-                mesh.indexBuffer()
+            RenderSystem.AutoStorageIndexBuffer indices = RenderSystem.getSequentialBuffer(
+                mesh.drawState().primitiveTopology()
             );
+            GpuBuffer indexBuffer = indices.getBuffer(mesh.drawState().indexCount());
             GpuBufferSlice transforms = RenderSystem.getDynamicUniforms().writeTransform(
                 new Matrix4f(RenderSystem.getModelViewMatrixCopy()),
                 WHITE
             );
 
-            try (vertexBuffer; indexBuffer; RenderPass pass = device.createCommandEncoder().createRenderPass(
+            try (vertexBuffer; RenderPass pass = device.createCommandEncoder().createRenderPass(
                 () -> "voxle:quad",
                 target.getColorTextureView(),
                 Optional.empty(),
@@ -173,7 +172,7 @@ final class GlCanvas implements Canvas {
                 pass.bindTexture("Sampler0", handle.view,
                     RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
                 pass.setVertexBuffer(0, vertexBuffer.slice());
-                pass.setIndexBuffer(indexBuffer, mesh.drawState().indexType());
+                pass.setIndexBuffer(indexBuffer, indices.type());
                 pass.drawIndexed(0, 0, mesh.drawState().indexCount(), 1, 0);
             }
         }
